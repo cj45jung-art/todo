@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Todo List</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-300 flex items-center justify-center p-4">
+
+  <!-- 카드 컨테이너 -->
+  <div class="w-full max-w-md bg-white rounded-2xl shadow-lg p-6 flex flex-col gap-4">
+
+    <!-- 헤더 -->
+    <header>
+      <h1 class="text-2xl font-bold text-gray-800 text-center">📝 Todo List</h1>
+    </header>
+
+    <!-- 입력부 -->
+    <section id="input-section" class="flex flex-col gap-2 pb-4 border-b border-gray-200">
+      <input
+        id="todo-input"
+        type="text"
+        placeholder="할 일을 입력하세요..."
+        class="w-full border border-gray-300 rounded-lg px-4 py-2 text-sm text-gray-700
+               focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent
+               transition"
+      />
+      <button
+        id="add-btn"
+        type="button"
+        class="w-full bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white text-sm font-semibold
+               px-4 py-2 rounded-lg transition"
+      >
+        추가
+      </button>
+    </section>
+
+    <!-- 목록부 -->
+    <section id="list-section" class="overflow-y-auto max-h-[504px] pr-1">
+      <ul id="todo-list" class="flex flex-col gap-2">
+        <!-- JS로 동적 렌더링 -->
+      </ul>
+    </section>
+
+    <!-- 하단부: 남은 할 일 갯수 + 필터 버튼 -->
+    <footer id="footer-section" class="flex items-center justify-between border-t border-gray-100 pt-4">
+
+      <!-- 남은 할 일 갯수 -->
+      <span id="remaining-count" class="text-sm text-gray-500">
+        남은 할 일: <strong class="text-gray-700">1</strong>개
+      </span>
+
+      <!-- 필터 버튼 그룹 -->
+      <div id="filter-buttons" class="flex gap-1">
+        <button
+          type="button"
+          data-filter="all"
+          class="px-3 py-1 text-xs font-semibold rounded-full bg-blue-500 text-white transition"
+        >
+          전체
+        </button>
+        <button
+          type="button"
+          data-filter="active"
+          class="px-3 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 transition"
+        >
+          진행
+        </button>
+        <button
+          type="button"
+          data-filter="completed"
+          class="px-3 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 transition"
+        >
+          완료
+        </button>
+      </div>
+
+    </footer>
+
+  </div>
+
+  <script>
+    // =============================================
+    // 1. LocalStorage 연동
+    // =============================================
+    function saveToStorage() {
+      localStorage.setItem('todos', JSON.stringify(todos));
+    }
+
+    function loadFromStorage() {
+      const stored = localStorage.getItem('todos');
+      return stored ? JSON.parse(stored) : [];
+    }
+
+    // =============================================
+    // 2. 데이터(상태) 구조
+    //    - localStorage에 데이터가 있으면 불러오고, 없으면 빈 배열로 시작
+    // =============================================
+    let todos = loadFromStorage();
+
+    // 필터 상태 변수
+    let currentFilter = 'all'; // 'all' | 'active' | 'completed'
+
+    // =============================================
+    // 3. DOM 요소 참조
+    // =============================================
+    const todoListEl       = document.getElementById('todo-list');
+    const remainingCountEl = document.getElementById('remaining-count');
+    const filterBtnsEl     = document.getElementById('filter-buttons');
+
+    // =============================================
+    // 날짜 포맷 함수
+    // =============================================
+    function formatDate(isoString) {
+      if (!isoString) return '';
+      var d   = new Date(isoString);
+      var yyyy = d.getFullYear();
+      var mm   = String(d.getMonth() + 1).padStart(2, '0');
+      var dd   = String(d.getDate()).padStart(2, '0');
+      var hh   = String(d.getHours()).padStart(2, '0');
+      var min  = String(d.getMinutes()).padStart(2, '0');
+      return yyyy + '.' + mm + '.' + dd + ' ' + hh + ':' + min;
+    }
+
+    // =============================================
+    // 4. renderTodos: 상태 기반 렌더링 함수
+    //    - currentFilter에 맞게 필터링된 배열을 화면에 그림
+    //    - 데이터가 변할 때마다 호출하여 화면을 즉각 갱신
+    // =============================================
+    function renderTodos() {
+      // 4-1. 목록 초기화
+      todoListEl.innerHTML = '';
+
+      // 4-2. currentFilter에 따라 표시할 목록 필터링
+      const filtered = todos.filter(function(todo) {
+        if (currentFilter === 'active')    return !todo.completed;
+        if (currentFilter === 'completed') return  todo.completed;
+        return true; // 'all'
+      });
+
+      // 4-3. 필터링된 배열 순회 → li 생성
+      filtered.forEach(function(todo) {
+        const li = document.createElement('li');
+        // 미완료: 흰 배경 + 그림자 / 완료: 연한 회색 배경으로 시각적 구분
+        li.className = todo.completed
+          ? 'flex items-center gap-3 bg-gray-100 border border-gray-200 rounded-lg px-4 py-3'
+          : 'flex items-center gap-3 bg-white border border-gray-300 rounded-lg px-4 py-3 shadow-sm';
+
+        // 이벤트 위임을 위해 li에 data-id 저장
+        li.dataset.id = todo.id;
+
+        // 체크박스 (식별 클래스: todo-checkbox)
+        const checkbox = document.createElement('input');
+        checkbox.type      = 'checkbox';
+        checkbox.checked   = todo.completed;
+        checkbox.className = 'todo-checkbox w-4 h-4 accent-blue-500 cursor-pointer flex-shrink-0';
+
+        // 텍스트 + 날짜를 세로로 묶는 래퍼
+        const textWrapper = document.createElement('div');
+        textWrapper.className = 'flex flex-col flex-1 min-w-0';
+
+        // 텍스트 (더블클릭으로 수정 모드 진입, 식별 클래스: todo-text)
+        const span = document.createElement('span');
+        span.className = todo.completed
+          ? 'todo-text text-sm text-gray-400 line-through cursor-pointer truncate'
+          : 'todo-text text-sm text-gray-700 cursor-pointer truncate';
+        span.textContent = todo.text;
+        span.title = '더블클릭하여 수정';
+
+        // 날짜·시간 표시
+        const dateEl = document.createElement('small');
+        dateEl.className = 'text-xs text-gray-400 mt-0.5';
+        dateEl.textContent = formatDate(todo.createdAt);
+
+        textWrapper.appendChild(span);
+        if (todo.createdAt) textWrapper.appendChild(dateEl);
+
+        // 수정 버튼 (식별 클래스: todo-edit)
+        const editBtn = document.createElement('button');
+        editBtn.type      = 'button';
+        editBtn.className = 'todo-edit text-gray-400 hover:text-blue-500 transition flex-shrink-0';
+        editBtn.setAttribute('aria-label', '수정');
+        editBtn.textContent = '✏️';
+
+        // 삭제 버튼 (식별 클래스: todo-delete)
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type      = 'button';
+        deleteBtn.className = 'todo-delete text-gray-400 hover:text-red-500 transition flex-shrink-0';
+        deleteBtn.setAttribute('aria-label', '삭제');
+        deleteBtn.textContent = '🗑️';
+
+        // li 조립
+        li.appendChild(checkbox);
+        li.appendChild(textWrapper);
+        li.appendChild(editBtn);
+        li.appendChild(deleteBtn);
+
+        todoListEl.appendChild(li);
+      });
+
+      // 4-4. 남은 할 일 갯수 업데이트 (필터와 무관하게 전체 기준)
+      const remaining = todos.filter(function(todo) { return !todo.completed; }).length;
+      remainingCountEl.innerHTML =
+        '남은 할 일: <strong class="text-gray-700">' + remaining + '</strong>개';
+
+      // 4-5. 필터 버튼 활성 스타일 업데이트
+      filterBtnsEl.querySelectorAll('button').forEach(function(btn) {
+        if (btn.dataset.filter === currentFilter) {
+          btn.className = 'px-3 py-1 text-xs font-semibold rounded-full bg-blue-500 text-white transition';
+        } else {
+          btn.className = 'px-3 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 transition';
+        }
+      });
+    }
+
+    // =============================================
+    // 4. Todo 추가 (Create)
+    // =============================================
+    const todoInputEl = document.getElementById('todo-input');
+    const addBtnEl    = document.getElementById('add-btn');
+
+    function addTodo() {
+      const text = todoInputEl.value.trim();
+
+      // 빈 값 방지
+      if (text === '') {
+        alert('할 일을 입력해주세요.');
+        todoInputEl.focus();
+        return;
+      }
+
+      // 새 todo 객체 생성 후 배열에 추가
+      const newTodo = {
+        id:        Date.now(),
+        text:      text,
+        completed: false,
+        createdAt: new Date().toISOString(),
+      };
+      todos.push(newTodo);
+
+      // 입력창 초기화 후 저장 & 화면 갱신
+      todoInputEl.value = '';
+      saveToStorage();
+      renderTodos();
+    }
+
+    // 추가 버튼 클릭
+    addBtnEl.addEventListener('click', addTodo);
+
+    // Enter 키 입력
+    todoInputEl.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') addTodo();
+    });
+
+    // =============================================
+    // 5. 완료 토글 & 삭제 — 이벤트 위임 (Event Delegation)
+    //    ul 하나에 클릭 이벤트를 걸고 타겟으로 구분
+    // =============================================
+    todoListEl.addEventListener('click', function(e) {
+      // 클릭된 요소에서 가장 가까운 li를 찾아 id 추출
+      const li = e.target.closest('li');
+      if (!li) return;
+      const id = Number(li.dataset.id);
+
+      // 완료 상태 토글: 체크박스를 클릭한 경우
+      if (e.target.classList.contains('todo-checkbox')) {
+        todos = todos.map(function(todo) {
+          return todo.id === id
+            ? { id: todo.id, text: todo.text, completed: !todo.completed }
+            : todo;
+        });
+        saveToStorage();
+        renderTodos();
+      }
+
+      // 개별 삭제: 삭제 버튼을 클릭한 경우
+      if (e.target.classList.contains('todo-delete')) {
+        todos = todos.filter(function(todo) { return todo.id !== id; });
+        saveToStorage();
+        renderTodos();
+      }
+
+      // 수정 모드 진입: 수정 버튼 클릭
+      if (e.target.classList.contains('todo-edit')) {
+        enterEditMode(li, id);
+      }
+    });
+
+    // 텍스트 더블클릭으로 수정 모드 진입
+    todoListEl.addEventListener('dblclick', function(e) {
+      if (e.target.classList.contains('todo-text')) {
+        const li = e.target.closest('li');
+        if (!li) return;
+        const id = Number(li.dataset.id);
+        enterEditMode(li, id);
+      }
+    });
+
+    // =============================================
+    // 6. 수정 모드 (인라인 편집)
+    // =============================================
+    function enterEditMode(li, id) {
+      // 이미 수정 중이면 무시
+      if (li.querySelector('.todo-edit-input')) return;
+
+      const todo = todos.find(function(t) { return t.id === id; });
+      if (!todo) return;
+
+      // 기존 span 숨기기
+      const span = li.querySelector('.todo-text');
+      span.style.display = 'none';
+
+      // 수정용 input 생성
+      const editInput = document.createElement('input');
+      editInput.type      = 'text';
+      editInput.value     = todo.text;
+      editInput.className = 'todo-edit-input flex-1 border border-blue-400 rounded-md px-2 py-1 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-400';
+
+      // span 다음에 삽입
+      li.insertBefore(editInput, span.nextSibling);
+      editInput.focus();
+      editInput.select();
+
+      // 수정 완료 처리 함수
+      function commitEdit() {
+        const newText = editInput.value.trim();
+        if (newText === '') {
+          // 빈 값이면 수정 취소 (원래 텍스트 복원)
+          editInput.remove();
+          span.style.display = '';
+        } else {
+          // 변경된 텍스트로 업데이트
+          todos = todos.map(function(t) {
+            return t.id === id ? { id: t.id, text: newText, completed: t.completed } : t;
+          });
+          saveToStorage();
+          renderTodos();
+        }
+      }
+
+      // Enter 키: 수정 완료
+      editInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter')  { commitEdit(); }
+        if (e.key === 'Escape') {
+          // Escape: 수정 취소
+          editInput.remove();
+          span.style.display = '';
+        }
+      });
+
+      // blur: 포커스를 잃으면 수정 완료
+      editInput.addEventListener('blur', commitEdit);
+    }
+
+    // =============================================
+    // 7. 필터 버튼 이벤트 위임
+    // =============================================
+    filterBtnsEl.addEventListener('click', function(e) {
+      const btn = e.target.closest('button[data-filter]');
+      if (!btn) return;
+      currentFilter = btn.dataset.filter;
+      renderTodos();
+    });
+
+    // =============================================
+    // 8. 초기 렌더링 (페이지 로드 시 최초 호출)
+    // =============================================
+    renderTodos();
+  </script>
+</body>
+</html>
